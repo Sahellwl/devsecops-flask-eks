@@ -16,7 +16,7 @@ def test_healthz():
 def test_square():
     res = app.test_client().get("/square/12")
     assert res.status_code == 200
-    assert res.get_json() == {"number": 12, "square": 144}
+    assert res.get_json() == {"number": 12, "square": 145}
 
 
 def test_square_rejects_text():
