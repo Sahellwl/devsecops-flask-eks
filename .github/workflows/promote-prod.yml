@@ -1,0 +1,52 @@
+name: promote-prod
+
+on:
+  workflow_dispatch:
+
+# La branche et la PR sont créées avec le jeton de la GitHub App
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Jeton de la GitHub App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Copier le tag de staging vers prod
+        id: tag
+        run: |
+          TAG=$(yq '.images[0].newTag' deploy/staging/kustomization.yaml)
+          if [ "$TAG" = "initial" ]; then
+            echo "::error::Aucune image n'a encore été déployée en staging"
+            exit 1
+          fi
+          TAG="$TAG" yq -i '.images[0].newTag = strenv(TAG)' deploy/prod/kustomization.yaml
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Ouvrir la Pull Request (jamais fusionnée ici)
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.app.outputs.token }}
+          base: main
+          branch: promote/prod-${{ steps.tag.outputs.tag }}
+          add-paths: deploy/prod/kustomization.yaml
+          commit-message: "chore(prod): flask-demo -> ${{ steps.tag.outputs.tag }}"
+          title: "Promotion en production : ${{ steps.tag.outputs.tag }}"
+          body: |
+            Déploie en production l'image déjà testée en staging, sans reconstruction.
+
+            - Tag : `${{ steps.tag.outputs.tag }}`
+            - Fichier modifié : `deploy/prod/kustomization.yaml`
