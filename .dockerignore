@@ -1,0 +1,4 @@
+# Seuls ces deux fichiers sont envoyés au build
+*
+!app/app.py
+!app/requirements.txt
