@@ -13,3 +13,8 @@ def index():
 @app.get("/healthz")
 def healthz():
     return jsonify(status="ok"), 200
+
+
+@app.get("/square/<int:number>")
+def square(number):
+    return jsonify(number=number, square=number * number)
