@@ -64,3 +64,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false" # la lecture des PR suffit
+      # Sur une PR, l'action ne regarde que les commits de la PR : ici, tout l'historique
+      - name: Analyser tout l'historique
+        if: ${{ !cancelled() }}
+        run: gitleaks git --redact --no-banner --log-opts=HEAD .
