@@ -1,0 +1,14 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+# Python
+__pycache__/
+.venv/
+.coverage
+coverage.xml
+.pytest_cache/
+.ruff_cache/
+# Secrets
+cosign.key
+*.pem
