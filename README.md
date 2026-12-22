@@ -47,9 +47,27 @@ Quatre PR volontairement défectueuses, fermées sans fusion :
 Sur une PR, `gitleaks-action` n'analyse que les commits de la PR. Une seconde
 étape lance donc `gitleaks git` sur tout l'historique.
 
+## Intégration continue (`ci-main`)
+
+À chaque fusion sur `main` : build unique, publication dans ECR avec le SHA du
+commit comme tag, digest, Trivy, SBOM CycloneDX, provenance, puis écriture du tag
+dans `deploy/staging`.
+
+- On publie avant de scanner : le digest n'existe qu'après publication, et tout
+  le reste porte sur ce digest.
+- `ignore-unfixed` : une faille sans correctif ne peut pas être corrigée par nous.
+- `paths-ignore: deploy/**` : le commit du tag ne relance pas un build, sinon le
+  workflow bouclerait.
+- Tags immuables : relancer le même commit est refusé par ECR, une image publiée
+  n'est jamais écrasée.
+- Le commit du tag est poussé avec un jeton de ma GitHub App, seule autorisée à
+  contourner le ruleset de `main`.
+
 ## Écarts avec les fiches
 
 - Flask 3.1.3 au lieu de 3.0.3 : `pip-audit` signale PYSEC-2026-2151.
 - `gitleaks-action` v3 au lieu de v2 : la v2 repose sur Node 20, abandonné.
 - Les actions sont épinglées par SHA de commit : un tag peut être déplacé.
 - `.coveragerc` exclut les tests de la mesure de couverture.
+- `ci-main` pousse avec le jeton de la GitHub App ; le jeton par défaut reste en
+  lecture seule, alors que la fiche 3 lui donne l'écriture.
