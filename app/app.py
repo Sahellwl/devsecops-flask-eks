@@ -18,3 +18,13 @@ def healthz():
 @app.get("/square/<int:number>")
 def square(number):
     return jsonify(number=number, square=number * number)
+
+
+def describe(number):
+    if number < 0:
+        return "negative"
+    if number == 0:
+        return "zero"
+    if number % 2 == 0:
+        return "even"
+    return "odd"
