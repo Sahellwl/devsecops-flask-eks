@@ -81,6 +81,17 @@ jobs:
           name: provenance
           path: provenance.json
 
+      # Après tous les contrôles : seule une image contrôlée est signée
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        with:
+          cosign-release: v2.6.6
+
+      - name: Signer l'image par son digest
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: cosign sign --yes --key env://COSIGN_PRIVATE_KEY "$IMAGE"
+
       - name: Jeton de la GitHub App
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
