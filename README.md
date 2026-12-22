@@ -63,6 +63,20 @@ dans `deploy/staging`.
 - Le commit du tag est poussé avec un jeton de ma GitHub App, seule autorisée à
   contourner le ruleset de `main`.
 
+## Déploiement continu (Argo CD)
+
+Git décrit l'état voulu : `deploy/staging` et `deploy/prod`, sans Helm. Kustomize
+remplace l'image `flask-demo` par l'image ECR et son tag. Les deux Applications
+synchronisent seules, suppriment ce qui quitte Git et réparent les écarts.
+
+`promote-prod`, lancé à la main, copie le tag de staging dans `deploy/prod` et
+ouvre une Pull Request. L'image n'est pas reconstruite et le workflow ne fusionne
+jamais.
+
+`ci-main` signe chaque image par son digest (cosign 2) après tous les contrôles.
+Kyverno refuse dans `flask-staging` et `flask-prod` un pod dont l'image
+`flask-demo` n'est pas signée.
+
 ## Écarts avec les fiches
 
 - Flask 3.1.3 au lieu de 3.0.3 : `pip-audit` signale PYSEC-2026-2151.
@@ -71,3 +85,10 @@ dans `deploy/staging`.
 - `.coveragerc` exclut les tests de la mesure de couverture.
 - `ci-main` pousse avec le jeton de la GitHub App ; le jeton par défaut reste en
   lecture seule, alors que la fiche 3 lui donne l'écriture.
+- PR de promotion ouverte avec le jeton de la GitHub App : avec le jeton par
+  défaut, `pr-checks` ne se lance pas et le ruleset bloquerait la fusion.
+- Politique Kyverno : `autogen` désactivé. Sinon Kyverno contrôle aussi les
+  Deployments et y remplace le tag par le digest, ce qui laisse Argo CD
+  `OutOfSync`.
+- Kubernetes 1.33 (imposé) est hors des versions testées par Kyverno 1.20 et
+  Argo CD 3.6 ; la combinaison a été essayée sur un cluster local 1.33.
