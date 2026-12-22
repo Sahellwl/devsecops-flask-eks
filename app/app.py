@@ -1,4 +1,5 @@
 import os
+import subprocess
 
 from flask import Flask, jsonify
 
@@ -18,3 +19,7 @@ def healthz():
 @app.get("/square/<int:number>")
 def square(number):
     return jsonify(number=number, square=number * number)
+
+
+def list_files():
+    return subprocess.run("ls", shell=True)
