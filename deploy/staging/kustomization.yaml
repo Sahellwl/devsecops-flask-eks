@@ -3,7 +3,7 @@ kind: Kustomization
 images:
   - name: flask-demo
     newName: 705572967340.dkr.ecr.us-east-1.amazonaws.com/flask-demo
-    newTag: "f253a15bfd9ebc2f996db0ae7ee12e7e6409b623"
+    newTag: "b4ea0f050a7c523bb8d891ead317aa73eed8ff70"
 resources:
   - deployment.yaml
   - service.yaml
