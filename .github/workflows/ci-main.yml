@@ -1,0 +1,105 @@
+name: ci-main
+
+on:
+  push:
+    branches: [main]
+    # Le commit du tag ne touche que deploy/ : il ne doit pas relancer un build
+    paths-ignore: ["deploy/**"]
+
+# Le push du tag passe par la GitHub App : le jeton par défaut reste en lecture
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-main
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: flask-demo
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Construire et publier l'image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: mode=max
+
+      - name: Relever le digest
+        env:
+          REPO: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          echo "IMAGE=$REPO@$DIGEST" >> "$GITHUB_ENV"
+          echo "Digest : \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scanner l'image publiée
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+
+      - name: SBOM CycloneDX
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}
+          format: cyclonedx-json
+          artifact-name: sbom.cdx.json
+
+      - name: Relire la provenance
+        run: docker buildx imagetools inspect "$IMAGE" --format '{{ json .Provenance }}' > provenance.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: provenance
+          path: provenance.json
+
+      - name: Jeton de la GitHub App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Écrire le tag dans staging
+        env:
+          TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          yq -i '.images[0].newTag = strenv(GITHUB_SHA)' deploy/staging/kustomization.yaml
+          if git diff --quiet; then
+            echo "Tag déjà à jour, rien à committer"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(staging): flask-demo -> $GITHUB_SHA"
+          git pull --rebase origin main
+          git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:main
