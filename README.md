@@ -77,6 +77,25 @@ jamais.
 Kyverno refuse dans `flask-staging` et `flask-prod` un pod dont l'image
 `flask-demo` n'est pas signée.
 
+## Résultats sur EKS (26/12/2026)
+
+Cluster EKS 1.33, 2 nœuds `t3.small`, créé avec Terraform, Argo CD 3.6.7 et Kyverno 1.20.
+
+| Essai | Action | Résultat |
+|---|---|---|
+| 1 | Supprimer le pod de staging | Le pod revient avec le tag **et** le digest `sha256:cf54ea6e…`, celui que `cosign verify` valide |
+| 2 | Créer un pod avec l'image `non-signee` (poussée dans ECR sans signature) | Refusé : `Image flask-demo non signée avec la clé du projet … no signatures found` |
+| 3 | PR mettant `non-signee` dans `deploy/staging` | Argo CD applique, le nouveau ReplicaSet ne crée aucun pod (`FailedCreate`, refus de Kyverno), l'ancien pod signé reste en service ; une PR de retour rétablit le tag signé |
+| Auto-réparation | `kubectl scale` à 3 réplicas en staging | Argo CD ramène à 1 réplica en moins d'une minute |
+
+Chaîne vérifiée de bout en bout : fusion de la PR, `ci-main` (image au SHA, SBOM de
+2133 composants sur la première image, provenance SLSA, signature), commit
+`chore(staging)` poussé par la GitHub App, déploiement en staging, puis `promote-prod`
+par PR : staging et prod utilisent la même image et le même digest.
+
+![Applications Argo CD](docs/captures/5-argocd-applications.png)
+![Arbre de flask-demo-staging : l'ancien ReplicaSet reste actif, celui de l'essai 3 est à zéro](docs/captures/6-argocd-staging.png)
+
 ## Écarts avec les fiches
 
 - Flask 3.1.3 au lieu de 3.0.3 : `pip-audit` signale PYSEC-2026-2151.
@@ -91,4 +110,4 @@ Kyverno refuse dans `flask-staging` et `flask-prod` un pod dont l'image
   Deployments et y remplace le tag par le digest, ce qui laisse Argo CD
   `OutOfSync`.
 - Kubernetes 1.33 (imposé) est hors des versions testées par Kyverno 1.20 et
-  Argo CD 3.6 ; la combinaison a été essayée sur un cluster local 1.33.
+  Argo CD 3.6 ; la combinaison a été essayée sur un cluster local 1.33, puis sur EKS 1.33 (résultats ci-dessus).
