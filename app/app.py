@@ -7,7 +7,7 @@ app = Flask(__name__)
 
 @app.get("/")
 def index():
-    return jsonify(message="Hello from Flask on EKS", version=os.getenv("APP_VERSION", "dev"))
+    return jsonify(message="Hello from Flask on EKS, déployé par Argo CD", version=os.getenv("APP_VERSION", "dev"))
 
 
 @app.get("/healthz")

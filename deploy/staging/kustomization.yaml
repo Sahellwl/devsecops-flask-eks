@@ -4,3 +4,6 @@ images:
   - name: flask-demo
     newName: 705572967340.dkr.ecr.us-east-1.amazonaws.com/flask-demo
     newTag: "f253a15bfd9ebc2f996db0ae7ee12e7e6409b623"
+resources:
+  - deployment.yaml
+  - service.yaml
