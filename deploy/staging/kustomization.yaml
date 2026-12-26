@@ -3,7 +3,7 @@ kind: Kustomization
 images:
   - name: flask-demo
     newName: 705572967340.dkr.ecr.us-east-1.amazonaws.com/flask-demo
-    newTag: "non-signee"
+    newTag: "b4ea0f050a7c523bb8d891ead317aa73eed8ff70"
 resources:
   - deployment.yaml
   - service.yaml
